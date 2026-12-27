@@ -9,14 +9,14 @@ TAR=/tmp/ftc-ci.tgz
 cd "$APP"
 [[ -f .env.local ]] || { echo "No .env.local: run the first deploy from the PC" >&2; exit 1; }
 
-# Drop old source so files deleted in git do not linger.
-rm -rf src
+# Replace the old source and build with the ones made on GitHub.
+rm -rf src .next
 tar -xzf "$TAR"
 rm -f "$TAR"
+tar -xzf /tmp/ftc-next.tgz
+rm -f /tmp/ftc-next.tgz
 
-npm ci
-NODE_OPTIONS=--max-old-space-size=1536 npm run build
-npm prune --omit=dev
+npm ci --omit=dev
 pm2 restart forextradingconsultants --update-env
 
 for i in $(seq 1 12); do

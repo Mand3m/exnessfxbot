@@ -24,9 +24,11 @@ jobs:
           node-version: 22
           cache: npm
 
-      # A broken build stops here and never reaches the server.
+      # Built here because the 1 GB server runs out of memory building it.
       - run: npm ci
       - run: npm run build
+        env:
+          SITE_URL: https://forextradingconsultants.com
 
       - name: Set up SSH
         env:
@@ -47,4 +49,6 @@ jobs:
           SSH_OPTS="-i $HOME/.ssh/deploy_key -o StrictHostKeyChecking=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=20"
           git archive --format=tar.gz -o /tmp/ftc-ci.tgz HEAD -- . ':(exclude)mobile'
           scp $SSH_OPTS /tmp/ftc-ci.tgz "$HOST:/tmp/ftc-ci.tgz"
+          tar -czf /tmp/ftc-next.tgz --exclude=.next/cache --exclude=.next/dev .next
+          scp $SSH_OPTS /tmp/ftc-next.tgz "$HOST:/tmp/ftc-next.tgz"
           ssh $SSH_OPTS "$HOST" 'bash -s' < deploy/ci-deploy.sh
