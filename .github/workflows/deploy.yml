@@ -31,7 +31,8 @@ jobs:
       - name: Set up SSH
         env:
           KEY: ${{ secrets.LIGHTSAIL_SSH_KEY }}
-          KNOWN_HOSTS: ${{ secrets.LIGHTSAIL_KNOWN_HOSTS }}
+          # The server's public host key (safe to publish).
+          KNOWN_HOSTS: 63.184.44.34 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIALMD0Tv/pLBnMUWkKCY1k5jJgH6nPhiX/DkDEGvoqP4
         run: |
           test -n "$KEY" && test -n "$KNOWN_HOSTS" || { echo "Missing SSH secrets"; exit 1; }
           install -m 700 -d ~/.ssh
