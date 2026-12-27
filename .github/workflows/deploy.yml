@@ -1,0 +1,49 @@
+name: Deploy website
+
+# Only the "production" branch goes live.
+on:
+  push:
+    branches: [production]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # A broken build stops here and never reaches the server.
+      - run: npm ci
+      - run: npm run build
+
+      - name: Set up SSH
+        env:
+          KEY: ${{ secrets.LIGHTSAIL_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.LIGHTSAIL_KNOWN_HOSTS }}
+        run: |
+          test -n "$KEY" && test -n "$KNOWN_HOSTS" || { echo "Missing SSH secrets"; exit 1; }
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$KEY" | tr -d '\r' > ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" | tr -d '\r' > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/deploy_key ~/.ssh/known_hosts
+
+      - name: Upload and restart
+        env:
+          HOST: ubuntu@63.184.44.34
+        run: |
+          SSH_OPTS="-i $HOME/.ssh/deploy_key -o StrictHostKeyChecking=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=20"
+          git archive --format=tar.gz -o /tmp/ftc-ci.tgz HEAD -- . ':(exclude)mobile'
+          scp $SSH_OPTS /tmp/ftc-ci.tgz "$HOST:/tmp/ftc-ci.tgz"
+          ssh $SSH_OPTS "$HOST" 'bash -s' < deploy/ci-deploy.sh
